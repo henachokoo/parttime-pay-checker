@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>学生バイト給与明細チェック＆2026年「年収の壁」シミュレーター</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sticky-minibar" role="region" aria-label="今月の概算と一番近い壁">
+    <div class="container minibar-inner">
+      <div class="minibar-item">
+        <span class="minibar-label">今月の見込給与</span>
+        <strong id="mini-month-pay" class="minibar-value">0円</strong>
+      </div>
+      <div class="minibar-divider" aria-hidden="true"></div>
+      <div class="minibar-item">
+        <span class="minibar-label">一番近い壁</span>
+        <strong id="mini-nearest-wall" class="minibar-value">住民税 119万円（あと1,190,000円）</strong>
+      </div>
+    </div>
+  </div>
+
+  <header class="app-header">
+    <div class="container">
+      <h1>学生バイト給与明細チェック＆2026年「年収の壁」シミュレーター</h1>
+      <p class="subtitle">深夜割増・端数処理・休憩控除の検算と、2026年基準の5つの壁をまとめて試算（ブラウザ完結・自動保存）</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="disclaimer-box" aria-label="免責事項">
+      <p>本ツールは2026年12月時点の一般的な制度に基づく概算シミュレーターです。実際の給与計算ルールは勤務先の就業規則、税金・社会保険の最終判定は税務署・健康保険組合・勤務先にご確認ください。</p>
+    </section>
+
+    <section class="card" aria-labelledby="profile-heading">
+      <div class="section-header">
+        <h2 id="profile-heading">1. 基本設定・年初来累計</h2>
+        <button type="button" id="reset-all-btn" class="btn btn-ghost btn-sm">初期値に戻す</button>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="age-band">年齢区分（2026年12月31日時点）</label>
+          <select id="age-band">
+            <option value="19-22">19〜22歳（特定親族・健保150万円対象）</option>
+            <option value="other">18歳以下・23歳以上（健保130万円）</option>
+          </select>
+        </div>
+
+        <div class="field field-checkbox">
+          <label class="checkbox-label" for="daytime-student">
+            <input type="checkbox" id="daytime-student" checked>
+            <span>昼間部の学生である（参考フラグ）</span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="ytd-pay">年初来の既払給与累計（交通費除く・円）</label>
+          <input type="number" id="ytd-pay" min="0" step="100" value="0">
+        </div>
+
+        <div class="field">
+          <label for="ytd-transport">年初来の既払交通費累計（円）</label>
+          <input type="number" id="ytd-transport" min="0" step="100" value="0">
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="employers-heading">
+      <div class="section-header">
+        <h2 id="employers-heading">2. 勤務先設定（最大3社）</h2>
+        <button type="button" id="add-employer-btn" class="btn btn-ghost btn-sm">勤務先を追加</button>
+      </div>
+      <div id="employers-list" class="stack-list"></div>
+    </section>
+
+    <section class="card" aria-labelledby="shifts-heading">
+      <div class="section-header">
+        <h2 id="shifts-heading">3. シフト入力</h2>
+        <div class="editor-actions">
+          <button type="button" id="add-shift-btn" class="btn btn-primary btn-sm">シフトを追加</button>
+        </div>
+      </div>
+
+      <div class="shift-options-bar">
+        <div class="field">
+          <label for="break-order">休憩控除の順番</label>
+          <select id="break-order">
+            <option value="normal_first">通常時間から優先して控除（一般的）</option>
+            <option value="proportional">通常・深夜の割合で按分して控除</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="target-month">表示対象月（締め日基準）</label>
+          <input type="month" id="target-month">
+        </div>
+      </div>
+
+      <div id="shifts-list" class="stack-list"></div>
+    </section>
+
+    <section class="card" aria-labelledby="verify-heading">
+      <div class="section-header">
+        <h2 id="verify-heading">4. 給与明細チェックカード</h2>
+        <div class="editor-actions">
+          <button type="button" id="copy-summary-btn" class="btn btn-primary btn-sm">結果をコピー</button>
+          <button type="button" id="export-csv-btn" class="btn btn-ghost btn-sm">CSV出力</button>
+        </div>
+      </div>
+      <p id="action-feedback" class="copy-feedback" role="status" aria-live="polite"></p>
+
+      <div class="counts-grid">
+        <div class="count-box">
+          <span class="count-label">支給見込合計（交通費込）</span>
+          <strong id="sum-total-with-transport" class="count-value">0円</strong>
+        </div>
+        <div class="count-box">
+          <span class="count-label">課税対象給与（交通費除）</span>
+          <strong id="sum-gross-pay" class="count-value">0円</strong>
+        </div>
+        <div class="count-box">
+          <span class="count-label">基本給＋深夜割増の内訳</span>
+          <strong id="sum-pay-breakdown" class="count-value">基本 0円 / 深夜 0円</strong>
+        </div>
+        <div class="count-box">
+          <span class="count-label">交通費合計（シフト分）</span>
+          <strong id="sum-shift-transport" class="count-value">0円</strong>
+        </div>
+      </div>
+
+      <div class="checkpoint-box">
+        <h3>明細ズレのチェックポイント</h3>
+        <ul id="checkpoint-list" class="checkpoint-list"></ul>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="walls-heading">
+      <div class="section-header">
+        <h2 id="walls-heading">5. 2026年「年収の壁」ゲージ</h2>
+      </div>
+      <p class="section-note">税金の壁（119万・136万・159万・178万）は<strong>交通費除く</strong>、健康保険の壁（150万/130万）は<strong>交通費込み</strong>で判定しています。</p>
+      <div id="walls-list" class="walls-list"></div>
+    </section>
+
+    <section class="card scope-card" aria-labelledby="scope-heading">
+      <h2 id="scope-heading">対象外の項目</h2>
+      <p>源泉徴収税額表（甲欄・乙欄）による正確な天引き額、国民健康保険料の市区町村別計算、確定申告書の作成、サーバー保存・ログイン、個別の税務・労務相談は本ツールの対象外です。</p>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container">
+      <p>入力内容はブラウザ内（localStorage）のみで処理・保存され、外部サーバーへ送信されません。</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
